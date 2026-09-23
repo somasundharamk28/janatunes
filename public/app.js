@@ -198,6 +198,22 @@ function applyTheme(theme) {
   for (const [name, value] of Object.entries(theme)) document.documentElement.style.setProperty(`--${name}`, value);
 }
 
+// The blurred cover behind the glass; fades to the new cover once it has loaded
+function setAmbient(url) {
+  const art = $("#ambient-art");
+  if (!url || art.dataset.src === url) return;
+  art.dataset.src = url;
+  const next = new Image();
+  next.onload = () => {
+    art.classList.add("fading");
+    setTimeout(() => {
+      art.src = url;
+      art.classList.remove("fading");
+    }, 450);
+  };
+  next.src = url;
+}
+
 async function loadSongTheme(track) {
   const url = track.thumbnail;
   if (!url) return;
@@ -252,7 +268,10 @@ async function loadHome() {
     status.textContent = `Couldn't load music (${err.message}). Tap to try again.`;
     return;
   }
-  if (!current()) applyTheme(state.home.theme);
+  if (!current()) {
+    applyTheme(state.home.theme);
+    setAmbient(state.home.new?.[0]?.thumbnail || state.home.popular?.[0]?.thumbnail);
+  }
   store.set("theme", state.home.theme); // so the next visit opens in these colours
   renderHero();
   renderNew();
@@ -647,6 +666,7 @@ function renderNow() {
   $("#now-artist").textContent = t.artists;
   $("#art-empty").hidden = true;
   $("#art-img").src = t.thumbnail || "";
+  setAmbient(t.thumbnail);
   $("#mini").hidden = false;
   $("#mini-art").src = t.thumbnail || "";
   $("#mini-title").textContent = t.title;
