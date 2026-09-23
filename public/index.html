@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151515">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Music</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="6" y="5" width="4" height="14" rx="1.3"/><rect fill="currentColor" stroke="none" x="14" y="5" width="4" height="14" rx="1.3"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6.5v11a1 1 0 0 1-1.55.83L8.5 13.1a1.3 1.3 0 0 1 0-2.2l7.95-5.23A1 1 0 0 1 18 6.5zM6 6v12"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6.5v11a1 1 0 0 0 1.55.83l7.95-5.23a1.3 1.3 0 0 0 0-2.2L7.55 5.67A1 1 0 0 0 6 6.5zM18 6v12"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></g></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-playnext" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7M18 15v6M15 18h6"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  </svg>
+
+  <div class="app">
+    <!-- Library sidebar (computers only) -->
+    <aside class="sidebar">
+      <h2 class="side-title">Your Library</h2>
+      <button class="side-item" id="side-liked">
+        <span class="liked-tile"><svg class="i"><use href="#i-heart"/></svg></span>
+        <span class="row-text"><span class="row-title">Liked Songs</span><span class="row-sub" id="side-liked-count">Playlist</span></span>
+      </button>
+      <div class="side-sub-row" id="side-recent-head" hidden>
+        <button class="side-sub" id="side-recent-all">Recently played</button>
+        <button class="link" id="side-recent-clear">Clear</button>
+      </div>
+      <ol class="rows" id="side-recent"></ol>
+    </aside>
+
+    <main class="main">
+      <!-- Top bar (computers only) -->
+      <div class="topbar">
+        <button class="round topbtn" id="go-home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></button>
+        <form class="top-search" id="top-search" role="search">
+          <svg class="i"><use href="#i-search"/></svg>
+          <input id="top-search-input" type="search" placeholder="What do you want to play?" autocomplete="off">
+        </form>
+        <div class="avatar small js-avatar"></div>
+      </div>
+
+      <div class="views">
+        <!-- Home -->
+        <section id="home" class="screen home">
+          <header class="home-head">
+            <div class="avatar js-avatar"></div>
+            <div class="hello">
+              <div class="hello-title" id="hello-title"></div>
+              <div class="hello-quote" id="hello-quote"></div>
+            </div>
+            <button class="round ghost outline" id="open-search" aria-label="Search">
+              <svg class="i"><use href="#i-search"/></svg>
+            </button>
+          </header>
+
+          <article class="hero" id="hero" hidden>
+            <img class="hero-art" id="hero-art" alt="">
+            <div class="hero-text">
+              <div class="hero-label" id="hero-label">New release</div>
+              <h2 id="hero-title"></h2>
+              <p id="hero-artist"></p>
+              <button class="round red" id="hero-play" aria-label="Play the newest release"><svg class="i"><use href="#i-play"/></svg></button>
+            </div>
+          </article>
+
+          <div class="quick" id="quick"></div>
+          <div class="carousel" id="mixes"></div>
+
+          <section class="shelf" id="new-shelf" hidden>
+            <h2 id="new-title">New Songs</h2>
+            <div class="shelf-row" id="new-songs"></div>
+          </section>
+
+          <section class="panel" id="popular-panel" hidden>
+            <div class="panel-head">
+              <div><h2>Popular Songs</h2><p id="popular-sub">Trending picks on YouTube Music right now</p></div>
+              <button class="round red" id="play-popular" aria-label="Play popular songs"><svg class="i"><use href="#i-play"/></svg></button>
+            </div>
+            <ol class="rows" id="popular"></ol>
+          </section>
+
+          <section class="panel" id="recent-panel" hidden>
+            <div class="panel-head">
+              <div><h2>Recently Played</h2><p>Pick up where you left off</p></div>
+              <button class="pill" id="recent-all">See all</button>
+            </div>
+            <ol class="rows" id="recent"></ol>
+          </section>
+
+          <button class="home-status" id="home-status">Loading music…</button>
+        </section>
+
+        <!-- Search -->
+        <section id="search" class="screen search">
+          <form class="search-bar" id="search-form" role="search">
+            <button type="button" class="round ghost" id="search-back" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <input id="search-input" type="search" placeholder="Songs, artists, albums" autocomplete="off" enterkeyhint="search">
+          </form>
+          <h2 class="search-heading" id="search-heading"></h2>
+          <ol class="rows" id="results"></ol>
+          <p class="hint" id="search-status">Search for any song or artist.</p>
+        </section>
+
+        <!-- Liked Songs / Recently Played -->
+        <section id="library" class="screen library">
+          <div class="lib-head">
+            <button type="button" class="round ghost" id="library-back" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="lib-cover" id="library-cover"></div>
+            <div class="lib-text">
+              <div class="hero-label">Your library</div>
+              <h2 id="library-title"></h2>
+              <p id="library-sub"></p>
+            </div>
+          </div>
+          <div class="lib-actions">
+            <button class="round red" id="library-play" aria-label="Play all"><svg class="i"><use href="#i-play"/></svg></button>
+            <button class="round ghost outline" id="library-shuffle" aria-label="Shuffle play"><svg class="i"><use href="#i-shuffle"/></svg></button>
+            <button class="pill" id="library-clear">Clear</button>
+          </div>
+          <ol class="rows" id="library-list"></ol>
+          <p class="hint" id="library-empty"></p>
+        </section>
+      </div>
+    </main>
+
+    <!-- Mini player (phones, on home/search while something is loaded) -->
+    <div class="mini" id="mini" hidden>
+      <img id="mini-art" alt="">
+      <div class="mini-text"><div id="mini-title" class="ellipsis"></div><div id="mini-artist" class="ellipsis"></div></div>
+      <button class="round ghost js-play" data-action="play" aria-label="Play"></button>
+      <button class="round ghost" data-action="next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button>
+      <div class="mini-progress"><span id="mini-bar"></span></div>
+    </div>
+
+    <!-- Now playing: a full screen sheet on phones, the right-hand panel on computers -->
+    <section id="now" class="now" aria-hidden="true">
+      <div class="now-scroll">
+        <header class="now-head">
+          <button class="round ghost" id="now-close" aria-label="Close player"><svg class="i"><use href="#i-down"/></svg></button>
+          <span class="now-label">Now Playing</span>
+          <button class="round ghost js-like" data-action="like" aria-label="Like" aria-pressed="false"><svg class="i"><use href="#i-heart"/></svg></button>
+        </header>
+
+        <!-- YouTube's player sits small and hidden behind the cover image (see style.css) -->
+        <div class="art" id="art">
+          <div id="player"></div>
+          <img class="art-img" id="art-img" alt="">
+          <div class="art-empty" id="art-empty"><svg class="i"><use href="#i-note"/></svg></div>
+        </div>
+
+        <h1 class="now-title" id="now-title"></h1>
+        <p class="now-artist" id="now-artist"></p>
+
+        <div class="lyrics-card">
+          <div class="lyrics-label">Lyrics</div>
+          <div class="lyrics none" id="lyrics">Play a song to see its lyrics here.</div>
+        </div>
+
+        <div class="deck">
+          <div class="deck-buttons">
+            <button class="tbtn js-shuffle" data-action="shuffle" aria-label="Shuffle" aria-pressed="false"><svg class="i"><use href="#i-shuffle"/></svg></button>
+            <button class="tbtn" data-action="prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button>
+            <button class="pp js-play" data-action="play" aria-label="Play"></button>
+            <button class="tbtn" data-action="next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button>
+            <button class="tbtn js-repeat" data-action="repeat" aria-label="Repeat this song" aria-pressed="false"><svg class="i"><use href="#i-repeat"/></svg><span class="badge">1</span></button>
+          </div>
+          <input type="range" class="seek js-seek" min="0" max="0" step="1" value="0" aria-label="Seek">
+          <div class="times"><span class="js-cur">0:00</span><span class="js-dur">0:00</span></div>
+        </div>
+
+        <h2 class="upnext-title" id="upnext-title">Up Next</h2>
+        <ol class="rows" id="upnext"></ol>
+      </div>
+    </section>
+
+    <!-- Player bar (computers only) -->
+    <footer class="bar">
+      <div class="bar-track">
+        <img id="bar-art" alt="" hidden>
+        <div class="bar-text"><div id="bar-title" class="ellipsis"></div><div id="bar-artist" class="ellipsis"></div></div>
+        <button class="round ghost small js-like" id="bar-like" data-action="like" aria-label="Like" aria-pressed="false" hidden><svg class="i"><use href="#i-heart"/></svg></button>
+      </div>
+      <div class="bar-center">
+        <div class="bar-buttons">
+          <button class="tbtn js-shuffle" data-action="shuffle" aria-label="Shuffle" aria-pressed="false"><svg class="i"><use href="#i-shuffle"/></svg></button>
+          <button class="tbtn" data-action="prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button>
+          <button class="bar-play js-play" data-action="play" aria-label="Play"></button>
+          <button class="tbtn" data-action="next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button>
+          <button class="tbtn js-repeat" data-action="repeat" aria-label="Repeat this song" aria-pressed="false"><svg class="i"><use href="#i-repeat"/></svg><span class="badge">1</span></button>
+        </div>
+        <div class="bar-progress">
+          <span class="js-cur">0:00</span>
+          <input type="range" class="seek js-seek" min="0" max="0" step="1" value="0" aria-label="Seek">
+          <span class="js-dur">0:00</span>
+        </div>
+      </div>
+      <label class="bar-volume">
+        <svg class="i"><use href="#i-volume"/></svg>
+        <input type="range" class="seek" id="volume" min="0" max="100" step="1" value="100" aria-label="Volume">
+      </label>
+    </footer>
+
+    <!-- Welcome (first visit only) -->
+    <section id="welcome" class="screen welcome">
+      <div class="collage" id="collage"></div>
+      <div class="welcome-card">
+        <h1>Dive into Your<br><span class="app-name"></span></h1>
+        <p>Experience seamless music enjoyment, crafted for every moment.</p>
+        <button id="start" class="btn-red">Start Explore</button>
+      </div>
+    </section>
+
+    <!-- Song options -->
+    <div class="menu" id="menu" hidden>
+      <div class="menu-sheet">
+        <div class="menu-track">
+          <img id="menu-art" alt="">
+          <div class="row-text"><div id="menu-title" class="row-title"></div><div id="menu-artist" class="row-sub"></div></div>
+        </div>
+        <button data-act="next"><svg class="i"><use href="#i-playnext"/></svg>Play next</button>
+        <button data-act="queue"><svg class="i"><use href="#i-plus"/></svg>Add to queue</button>
+        <button data-act="like"><svg class="i"><use href="#i-heart"/></svg><span id="menu-like">Like</span></button>
+        <button data-act="radio"><svg class="i"><use href="#i-radio"/></svg>Start radio</button>
+        <button data-act="unrecent" id="menu-unrecent"><svg class="i"><use href="#i-clock"/></svg>Remove from recently played</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
