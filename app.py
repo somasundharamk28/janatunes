@@ -5,6 +5,7 @@ Playback happens in the browser through YouTube's official embedded player.
 """
 
 import colorsys
+import logging
 import os
 import random
 import re
@@ -22,6 +23,7 @@ from ytmusicapi import YTMusic
 from ytmusicapi.navigation import SECTION_LIST, SINGLE_COLUMN_TAB, nav
 from ytmusicapi.parsers.browsing import parse_mixed_content
 
+log = logging.getLogger("janatunes")
 app = FastAPI(title="Music Player")
 # unauthenticated. YTM_LOCATION picks the country, YTM_GENRE the YouTube Music genre for the home page
 yt = YTMusic(location=os.environ.get("YTM_LOCATION", "IN"))
@@ -179,7 +181,10 @@ def build_feed_home() -> dict:
 def build_home() -> dict:
     try:
         data = build_genre_home(GENRE) if GENRE else None
+        if GENRE and not data:
+            log.warning("YouTube Music offered no %r genre page; using the home feed", GENRE)
     except Exception:
+        log.exception("Could not build the %r genre home; using the home feed", GENRE)
         data = None  # genre page changed or unavailable; the home feed still works
     data = data or build_feed_home()
     cover = next((t["thumbnail"] for t in data["new"] + data["pool"] if t["thumbnail"]), None)
