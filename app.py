@@ -318,4 +318,7 @@ def lyrics(video_id: str) -> dict:
         return {"synced": False, "lines": [], "source": None}
 
 
-app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+# Locally FastAPI serves the page. On Vercel, public/ is served by the CDN and isn't bundled with
+# this function, so mounting it there would crash on import.
+if STATIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
