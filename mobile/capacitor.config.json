@@ -1,0 +1,19 @@
+{
+  "appId": "com.somasundharam.janatunes",
+  "appName": "JanaTunes",
+  "webDir": "www",
+  "server": {
+    "url": "https://janatunes.vercel.app",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#0b0b10"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}

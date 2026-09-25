@@ -574,6 +574,41 @@ async function handlePlayError(code) {
   setTimeout(() => current() === t && next(), 1200);
 }
 
+// ---------- Android app: background playback + lock-screen controls ----------
+
+// Inside the Android app (mobile/), the NativeMedia plugin shows the song on the lock screen and in a
+// notification, and keeps the app playing in the background. In a normal browser this is null.
+const NativeMedia = (() => {
+  const cap = window.Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+  return cap.Plugins?.NativeMedia || cap.registerPlugin?.("NativeMedia") || null;
+})();
+
+function syncNativeMedia() {
+  const t = current();
+  if (!NativeMedia || !t || !state.ready) return;
+  NativeMedia.update({
+    title: t.title,
+    artist: t.artists,
+    artwork: t.thumbnail || "",
+    playing: isPlaying(),
+    position: state.player.getCurrentTime() || 0,
+    duration: state.player.getDuration() || 0,
+  }).catch(() => {});
+}
+
+NativeMedia?.addListener("mediaAction", ({ action, position }) => {
+  if (!current() || !state.ready) return togglePlay();
+  if (action === "play") state.player.playVideo();
+  else if (action === "pause") state.player.pauseVideo();
+  else if (action === "next") next();
+  else if (action === "previous") prev();
+  else if (action === "seek") {
+    state.player.seekTo(position, true);
+    setTimeout(syncNativeMedia, 300);
+  }
+});
+
 const isPlaying = () =>
   state.ready && [YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(state.player.getPlayerState());
 
@@ -929,6 +964,7 @@ window.onYouTubeIframeAPIReady = () => {
       },
       onStateChange: (e) => {
         updatePlayButtons();
+        syncNativeMedia();
         if (e.data === YT.PlayerState.ENDED) onEnded();
       },
       onError: (e) => handlePlayError(e.data),
@@ -984,6 +1020,7 @@ $$(".js-seek").forEach((range) => {
   range.addEventListener("change", () => {
     if (state.ready) state.player.seekTo(Number(range.value), true);
     state.seeking = false;
+    setTimeout(syncNativeMedia, 300);
   });
 });
 

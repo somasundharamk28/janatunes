@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">JanaTunes</string>
+    <string name="title_activity_main">JanaTunes</string>
+    <string name="package_name">com.somasundharam.janatunes</string>
+    <string name="custom_url_scheme">com.somasundharam.janatunes</string>
+</resources>
