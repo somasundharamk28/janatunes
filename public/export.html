@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- Opened once, hidden, by the Android app: hands over likes and history that its earlier version saved
+     while it loaded this website directly. Only the app's own page (https://localhost) receives them. -->
+<meta charset="utf-8">
+<script>
+  try {
+    const saved = (key) => JSON.parse(localStorage.getItem(key)) || [];
+    parent.postMessage({ janatunesExport: { liked: saved("liked"), recent: saved("recent") } }, "https://localhost");
+  } catch {}
+</script>

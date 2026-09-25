@@ -1261,6 +1261,30 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// The previous Android app version loaded the website directly, so likes and history it saved belong to
+// the website's address. Bring them over once through a hidden frame of the website (see export.html).
+function importFromWebsite() {
+  if (store.get("importedFromWebsite", false)) return;
+  const frame = el("iframe");
+  frame.hidden = true;
+  frame.src = `${API_BASE}/export.html`;
+  window.addEventListener("message", function onMessage(e) {
+    if (e.origin !== API_BASE || !e.data?.janatunesExport) return;
+    window.removeEventListener("message", onMessage);
+    frame.remove();
+    const { liked, recent } = e.data.janatunesExport;
+    const merge = (mine, theirs) => [...mine, ...theirs.filter((t) => !mine.some((m) => m.videoId === t.videoId))];
+    state.liked = merge(state.liked, liked || []);
+    state.recent = merge(state.recent, recent || []).slice(0, 20);
+    store.set("liked", state.liked);
+    store.set("recent", state.recent);
+    store.set("importedFromWebsite", true);
+    renderMixes();
+    renderRecent();
+  });
+  document.body.append(frame);
+}
+
 // ---------- start ----------
 
 // Installable web app ("Add to Home Screen") + offline page; the Android app carries its own copy instead
@@ -1268,6 +1292,7 @@ if (!NativeAudio && "serviceWorker" in navigator) navigator.serviceWorker.regist
 if (NativeAudio) {
   state.player = nativePlayer();
   state.ready = true;
+  importFromWebsite();
 }
 
 applyTheme(store.get("theme", null));
