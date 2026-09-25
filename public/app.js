@@ -1064,6 +1064,9 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- start ----------
 
+// Installable app (Android APK via a Trusted Web Activity, "Add to Home Screen") + offline page
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
 applyTheme(store.get("theme", null));
 renderHeader();
 renderModes();
