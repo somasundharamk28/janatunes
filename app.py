@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 
 import requests
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from ytmusicapi import YTMusic
@@ -25,6 +26,8 @@ from ytmusicapi.parsers.browsing import parse_mixed_content
 
 log = logging.getLogger("janatunes")
 app = FastAPI(title="Music Player")
+# the Android app (mobile/) carries its own copy of public/ and calls this API from https://localhost
+app.add_middleware(CORSMiddleware, allow_origins=["https://localhost", "http://localhost"], allow_methods=["GET"])
 # unauthenticated. YTM_LOCATION picks the country, YTM_GENRE the YouTube Music genre for the home page
 yt = YTMusic(location=os.environ.get("YTM_LOCATION", "IN"))
 GENRE = os.environ.get("YTM_GENRE", "Tamil")

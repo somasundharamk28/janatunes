@@ -1,5 +1,6 @@
 package com.somasundharam.janatunes;
 
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
@@ -10,14 +11,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        registerPlugin(NativeMediaPlugin.class);
+        registerPlugin(NativeAudioPlugin.class);
         super.onCreate(savedInstanceState);
 
         WebView webView = getBridge().getWebView();
-        // the next song starts by itself when one ends, also with the screen off
-        webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // keep the page running at full priority while the app is in the background
+            // keep the page (which owns the queue) running at full priority in the background
             webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         }
 
@@ -38,7 +37,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         if (isFinishing()) {
-            PlaybackService.stop(this); // the page and its music are gone
+            // the page and its queue are gone
+            AudioEngine.get(this).stop();
+            stopService(new Intent(this, PlaybackService.class));
         }
         super.onDestroy();
     }

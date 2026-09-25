@@ -37,6 +37,7 @@
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
   </svg>
 
@@ -148,6 +149,7 @@
           <div class="lib-actions">
             <button class="round red" id="library-play" aria-label="Play all"><svg class="i"><use href="#i-play"/></svg></button>
             <button class="round ghost outline" id="library-shuffle" aria-label="Shuffle play"><svg class="i"><use href="#i-shuffle"/></svg></button>
+            <button class="pill" id="library-download-all" hidden>Download all</button>
             <button class="pill" id="library-clear">Clear</button>
           </div>
           <ol class="rows" id="library-list"></ol>
@@ -254,6 +256,7 @@
         <button data-act="queue"><svg class="i"><use href="#i-plus"/></svg>Add to queue</button>
         <button data-act="like"><svg class="i"><use href="#i-heart"/></svg><span id="menu-like">Like</span></button>
         <button data-act="radio"><svg class="i"><use href="#i-radio"/></svg>Start radio</button>
+        <button data-act="download" id="menu-download" hidden><svg class="i"><use href="#i-download"/></svg><span id="menu-download-label">Download</span></button>
         <button data-act="unrecent" id="menu-unrecent"><svg class="i"><use href="#i-clock"/></svg>Remove from recently played</button>
       </div>
     </div>

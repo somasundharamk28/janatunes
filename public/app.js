@@ -32,6 +32,16 @@ const CFG = { appName: "Music", listenerName: "", ...(window.PLAYER_CONFIG || {}
 const CARD_COLORS = ["#c8da5c", "#c7a6f7", "#ffb48f", "#8fd6f5", "#f7a8c8"];
 const DESKTOP = window.matchMedia("(min-width: 1024px)");
 
+// Inside the Android app (mobile/) this page is the app's own copy: the API lives on the website, and
+// songs play natively (audio only, also in the background) and can be downloaded. In a browser: null.
+const NativeAudio = (() => {
+  const cap = window.Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+  return cap.Plugins?.NativeAudio || cap.registerPlugin?.("NativeAudio") || null;
+})();
+const API_BASE = NativeAudio ? "https://janatunes.vercel.app" : "";
+const PS = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 }; // player states (YouTube's numbers)
+
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
@@ -73,13 +83,22 @@ const state = {
   playAs: new Map(), // videoId -> another upload of the same song that is allowed to play here
   alt: { for: null, ids: [] }, // alternatives being tried for the current song
   themes: new Map(), // cover URL -> colour theme
-  library: null, // "liked" or "recent" while that list is open
+  library: null, // "liked", "recent" or "downloads" while that list is open
+  downloads: new Map(), // videoId -> downloaded song (Android app only)
+  downloadBytes: 0,
+  downloading: new Map(), // videoId -> { track, progress }
+  prefetched: null, // next song whose stream the app already looked up
 };
 
 // ---------- helpers ----------
 
 async function getJSON(url) {
-  const res = await fetch(url);
+  let res;
+  try {
+    res = await fetch(API_BASE + url);
+  } catch {
+    throw new Error(navigator.onLine ? "Couldn't reach JanaTunes" : "You're offline");
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`);
@@ -153,6 +172,7 @@ function trackRow(track, onPlay) {
   const li = el("li", "row");
   li.dataset.vid = track.videoId;
   if (current()?.videoId === track.videoId) li.classList.add("current");
+  if (state.downloads.has(track.videoId)) li.classList.add("downloaded");
 
   const text = el("div", "row-text");
   text.append(el("div", "row-title", track.title), el("div", "row-sub", track.artists));
@@ -184,6 +204,7 @@ function songCard(track, onPlay) {
   const card = el("button", "card");
   card.dataset.vid = track.videoId;
   if (current()?.videoId === track.videoId) card.classList.add("current");
+  if (state.downloads.has(track.videoId)) card.classList.add("downloaded");
   card.append(img(track.thumbnail), el("div", "row-title", track.title), el("div", "row-sub", track.artists));
   card.addEventListener("click", onPlay);
   return card;
@@ -215,7 +236,7 @@ function setAmbient(url) {
 }
 
 async function loadSongTheme(track) {
-  const url = track.thumbnail;
+  const url = track.remoteThumbnail || track.thumbnail;
   if (!url) return;
   let theme = state.themes.get(url);
   if (!theme) {
@@ -265,7 +286,11 @@ async function loadHome() {
     status.hidden = true;
   } catch (err) {
     status.disabled = false;
-    status.textContent = `Couldn't load music (${err.message}). Tap to try again.`;
+    const offlineWithSongs = err.message === "You're offline" && state.downloads.size > 0;
+    status.textContent = offlineWithSongs
+      ? "You're offline. Your downloads still play. Tap to try again."
+      : `Couldn't load music (${err.message}). Tap to try again.`;
+    if (offlineWithSongs && !state.overlays.length) openLibrary("downloads");
     return;
   }
   if (!current()) {
@@ -343,6 +368,16 @@ function renderMixes() {
       onOpen: () => openLibrary("liked"),
     });
   }
+  const downloaded = downloadedTracks();
+  if (downloaded.length) {
+    cards.unshift({
+      title: "Downloads",
+      subtitle: `${downloaded.length} song${downloaded.length === 1 ? "" : "s"} on this phone`,
+      thumbnail: downloaded[0].thumbnail,
+      onPlay: () => playList(downloadedTracks(), 0),
+      onOpen: () => openLibrary("downloads"),
+    });
+  }
   for (const m of state.home?.mixes || []) cards.push({ ...m, onPlay: () => playPlaylist(m) });
   $("#mixes").replaceChildren(...cards.map(mixCard));
   $("#quick").replaceChildren(...cards.slice(0, 8).map(quickTile));
@@ -367,9 +402,21 @@ function renderRecent() {
   renderLibrary();
 }
 
-// ---------- library: Liked Songs / Recently Played ----------
+// ---------- library: Liked Songs / Recently Played / Downloads ----------
 
-const libraryTracks = () => (state.library === "liked" ? state.liked : state.recent);
+const LIBRARY = {
+  liked: { title: "Liked Songs", tile: "liked-tile", icon: "heart", empty: "Tap ♡ on any song to save it here." },
+  recent: { title: "Recently Played", tile: "recent-tile", icon: "clock", empty: "Songs you play will show up here." },
+  downloads: {
+    title: "Downloads",
+    tile: "downloads-tile",
+    icon: "download",
+    empty: "Download songs from their ⋮ menu, or Liked Songs with “Download all”, to play them without internet.",
+  },
+};
+
+const libraryTracks = () =>
+  state.library === "liked" ? state.liked : state.library === "downloads" ? downloadedTracks() : state.recent;
 
 function openLibrary(kind) {
   state.library = kind;
@@ -380,17 +427,23 @@ function openLibrary(kind) {
 
 function renderLibrary() {
   if (!state.library) return;
-  const liked = state.library === "liked";
+  const kind = LIBRARY[state.library];
   const tracks = libraryTracks();
   const n = tracks.length;
-  $("#library-title").textContent = liked ? "Liked Songs" : "Recently Played";
-  $("#library-sub").textContent = `${n} song${n === 1 ? "" : "s"}`;
-  $("#library-cover").className = `lib-cover ${liked ? "liked-tile" : "recent-tile"}`;
-  $("#library-cover").innerHTML = icon(liked ? "heart" : "clock");
+  let sub = `${n} song${n === 1 ? "" : "s"}`;
+  if (state.library === "downloads") {
+    sub += ` · ${fmtBytes(state.downloadBytes)}`;
+    if (state.downloading.size) sub += ` · ${state.downloading.size} downloading`;
+  }
+  $("#library-title").textContent = kind.title;
+  $("#library-sub").textContent = sub;
+  $("#library-cover").className = `lib-cover ${kind.tile}`;
+  $("#library-cover").innerHTML = icon(kind.icon);
   $("#library-play").disabled = $("#library-shuffle").disabled = !n;
-  $("#library-clear").hidden = liked || !n;
+  $("#library-clear").hidden = state.library !== "recent" || !n;
+  $("#library-download-all").hidden = !NativeAudio || state.library !== "liked" || !n;
   $("#library-empty").hidden = n > 0;
-  $("#library-empty").textContent = liked ? "Tap ♡ on any song to save it here." : "Songs you play will show up here.";
+  $("#library-empty").textContent = kind.empty;
   fillRows($("#library-list"), tracks, (i) => playList(libraryTracks(), i));
 }
 
@@ -415,6 +468,94 @@ function removeRecent(track) {
   renderRecent();
   toast("Removed from recently played");
 }
+
+// ---------- downloads (Android app) ----------
+
+function fmtBytes(bytes) {
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+}
+
+const downloadedTracks = () => [...state.downloads.values()];
+
+// A saved song as the page shows it: the cover comes from the phone, the original stays for the theme
+function downloadedTrack(entry) {
+  return {
+    videoId: entry.videoId,
+    title: entry.title,
+    artists: entry.artists,
+    album: entry.album,
+    duration: entry.duration,
+    thumbnail: entry.coverPath ? window.Capacitor.convertFileSrc(entry.coverPath) : entry.thumbnail,
+    remoteThumbnail: entry.thumbnail,
+    lyrics: entry.lyrics || null,
+  };
+}
+
+async function loadDownloads() {
+  if (!NativeAudio) return;
+  try {
+    const { items, bytes } = await NativeAudio.listDownloads();
+    state.downloads = new Map(items.map((entry) => [entry.videoId, downloadedTrack(entry)]));
+    state.downloadBytes = bytes;
+  } catch {}
+  $$("[data-vid]").forEach((r) => r.classList.toggle("downloaded", state.downloads.has(r.dataset.vid)));
+  renderMixes();
+  renderLibrary();
+}
+
+async function downloadTrack(track) {
+  const id = track.videoId;
+  if (!NativeAudio || state.downloads.has(id) || state.downloading.has(id)) return;
+  state.downloading.set(id, { track, progress: 0 });
+  renderLibrary();
+  let lyrics = track.lyrics || null; // saved along with the song, so they show offline too
+  if (!lyrics) {
+    try {
+      lyrics = await getJSON(`/api/lyrics/${enc(id)}`);
+    } catch {}
+  }
+  const { title, artists, album, duration } = track;
+  const thumbnail = track.remoteThumbnail || track.thumbnail;
+  NativeAudio.download({ track: { videoId: id, title, artists, album, duration, thumbnail, lyrics } }).catch((err) => {
+    state.downloading.delete(id);
+    toast(err.message);
+  });
+}
+
+function downloadAll(tracks) {
+  const todo = tracks.filter((t) => !state.downloads.has(t.videoId) && !state.downloading.has(t.videoId));
+  todo.forEach(downloadTrack);
+  toast(todo.length ? `Downloading ${todo.length} song${todo.length === 1 ? "" : "s"}…` : "Already downloaded");
+}
+
+async function removeDownload(track) {
+  try {
+    await NativeAudio.deleteDownload({ videoId: track.videoId });
+    toast("Download removed");
+  } catch (err) {
+    toast(err.message);
+  }
+  loadDownloads();
+}
+
+NativeAudio?.addListener("download", ({ videoId, status, progress }) => {
+  const item = state.downloading.get(videoId);
+  const title = item?.track.title || "song";
+  if (status === "queued" && item?.track && state.downloading.size === 1) {
+    toast(`Downloading “${title}”…`);
+  } else if (status === "progress" && item) {
+    item.progress = progress;
+  } else if (status === "done") {
+    state.downloading.delete(videoId);
+    const left = state.downloading.size;
+    toast(left ? `Downloaded “${title}” · ${left} to go` : `Downloaded “${title}”`);
+    loadDownloads();
+  } else if (status === "failed") {
+    state.downloading.delete(videoId);
+    toast(`Couldn't download “${title}”`);
+    renderLibrary();
+  }
+});
 
 function renderCollage() {
   const arts = [...(state.home?.new || []), ...(state.home?.popular || []), ...(state.home?.mixes || [])]
@@ -574,43 +715,55 @@ async function handlePlayError(code) {
   setTimeout(() => current() === t && next(), 1200);
 }
 
-// ---------- Android app: background playback + lock-screen controls ----------
+// ---------- Android app: native audio player ----------
 
-// Inside the Android app (mobile/), the NativeMedia plugin shows the song on the lock screen and in a
-// notification, and keeps the app playing in the background. In a normal browser this is null.
-const NativeMedia = (() => {
-  const cap = window.Capacitor;
-  if (!cap?.isNativePlatform?.()) return null;
-  return cap.Plugins?.NativeMedia || cap.registerPlugin?.("NativeMedia") || null;
-})();
-
-function syncNativeMedia() {
-  const t = current();
-  if (!NativeMedia || !t || !state.ready) return;
-  NativeMedia.update({
-    title: t.title,
-    artist: t.artists,
-    artwork: t.thumbnail || "",
-    playing: isPlaying(),
-    position: state.player.getCurrentTime() || 0,
-    duration: state.player.getDuration() || 0,
-  }).catch(() => {});
+// The parts of YouTube's player API this page uses, backed by the app's native player (audio only,
+// keeps playing in the background, plays downloads offline; see mobile/.../AudioEngine.java)
+function nativePlayer() {
+  const s = { state: -1, time: 0, duration: 0, videoId: null };
+  const apply = (e) => Object.assign(s, { state: e.state, time: e.position, duration: e.duration });
+  NativeAudio.addListener("state", (e) => {
+    const wasEnded = s.state === PS.ENDED;
+    apply(e);
+    if (!(wasEnded && e.state === PS.ENDED)) onPlayerStateChange(e.state);
+  });
+  NativeAudio.addListener("error", ({ videoId }) => videoId === s.videoId && handlePlayError(150));
+  NativeAudio.addListener("mediaAction", ({ action }) => (action === "next" ? next() : prev())); // lock screen
+  setInterval(() => NativeAudio.getPosition().then(apply).catch(() => {}), 500);
+  return {
+    loadVideoById(videoId) {
+      const t = current();
+      Object.assign(s, { state: PS.BUFFERING, time: 0, duration: 0, videoId });
+      const artwork = t?.remoteThumbnail || t?.thumbnail || "";
+      NativeAudio.play({ videoId, title: t?.title || "", artist: t?.artists || "", artwork });
+    },
+    playVideo: () => NativeAudio.resume(),
+    pauseVideo: () => NativeAudio.pause(),
+    seekTo(seconds) {
+      s.time = seconds;
+      NativeAudio.seekTo({ seconds });
+    },
+    getCurrentTime: () => s.time,
+    getDuration: () => s.duration,
+    getPlayerState: () => s.state,
+    setVolume() {}, // phones use their volume buttons
+  };
 }
 
-NativeMedia?.addListener("mediaAction", ({ action, position }) => {
-  if (!current() || !state.ready) return togglePlay();
-  if (action === "play") state.player.playVideo();
-  else if (action === "pause") state.player.pauseVideo();
-  else if (action === "next") next();
-  else if (action === "previous") prev();
-  else if (action === "seek") {
-    state.player.seekTo(position, true);
-    setTimeout(syncNativeMedia, 300);
-  }
-});
+// Look up the next song's stream while this one finishes, so it starts without a pause
+function prefetchNext() {
+  const n = state.queue[state.index + 1];
+  if (!n || state.prefetched === n.videoId || state.downloads.has(n.videoId)) return;
+  state.prefetched = n.videoId;
+  NativeAudio.prefetch({ videoId: state.playAs.get(n.videoId) || n.videoId }).catch(() => {});
+}
 
-const isPlaying = () =>
-  state.ready && [YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(state.player.getPlayerState());
+function onPlayerStateChange(code) {
+  updatePlayButtons();
+  if (code === PS.ENDED) onEnded();
+}
+
+const isPlaying = () => state.ready && [PS.PLAYING, PS.BUFFERING].includes(state.player.getPlayerState());
 
 function togglePlay() {
   if (!current()) {
@@ -730,11 +883,13 @@ async function loadLyrics(track) {
   state.lyrics = null;
   state.lyricIdx = -1;
   renderLyrics();
-  let lyrics;
-  try {
-    lyrics = await getJSON(`/api/lyrics/${enc(track.videoId)}`);
-  } catch {
-    lyrics = { synced: false, lines: [] };
+  let lyrics = track.lyrics || state.downloads.get(track.videoId)?.lyrics;
+  if (!lyrics) {
+    try {
+      lyrics = await getJSON(`/api/lyrics/${enc(track.videoId)}`);
+    } catch {
+      lyrics = { synced: false, lines: [] };
+    }
   }
   if (current()?.videoId !== track.videoId) return;
   state.lyrics = lyrics;
@@ -930,6 +1085,13 @@ function openMenu(track) {
   $("#menu-artist").textContent = track.artists;
   $("#menu-like").textContent = isLiked(track) ? "Remove from Liked Songs" : "Like";
   $("#menu-unrecent").hidden = !state.recent.some((x) => x.videoId === track.videoId);
+  const downloading = state.downloading.get(track.videoId);
+  $("#menu-download").hidden = !NativeAudio;
+  $("#menu-download-label").textContent = state.downloads.has(track.videoId)
+    ? "Remove download"
+    : downloading
+      ? `Downloading ${Math.round(downloading.progress * 100)}%`
+      : "Download";
   $("#menu").hidden = false;
 }
 
@@ -941,7 +1103,8 @@ $("#menu").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-act]");
   const t = state.menuTrack;
   if (btn && t) {
-    const actions = { next: playNext, queue: addToQueue, like: toggleLike, radio: playRadio, unrecent: removeRecent };
+    const download = (track) => (state.downloads.has(track.videoId) ? removeDownload(track) : downloadTrack(track));
+    const actions = { next: playNext, queue: addToQueue, like: toggleLike, radio: playRadio, unrecent: removeRecent, download };
     actions[btn.dataset.act](t);
   }
   if (btn || e.target === $("#menu")) closeMenu();
@@ -951,6 +1114,7 @@ $("#menu").addEventListener("click", (e) => {
 
 // Called by the YouTube IFrame API script once it has loaded.
 window.onYouTubeIframeAPIReady = () => {
+  if (NativeAudio) return; // the Android app plays songs natively
   state.player = new YT.Player("player", {
     width: 200, // YouTube's minimum size; hidden behind the cover image (see style.css)
     height: 200,
@@ -962,11 +1126,7 @@ window.onYouTubeIframeAPIReady = () => {
         if (state.pendingId) state.player.loadVideoById(state.pendingId);
         state.pendingId = null;
       },
-      onStateChange: (e) => {
-        updatePlayButtons();
-        syncNativeMedia();
-        if (e.data === YT.PlayerState.ENDED) onEnded();
-      },
+      onStateChange: (e) => onPlayerStateChange(e.data),
       onError: (e) => handlePlayError(e.data),
     },
   });
@@ -992,6 +1152,7 @@ setInterval(() => {
   $$(".js-dur").forEach((e) => (e.textContent = fmtTime(dur)));
   $("#mini-bar").style.width = `${dur ? (cur / dur) * 100 : 0}%`;
   syncLyrics(cur * 1000);
+  if (NativeAudio && dur && dur - cur < 30) prefetchNext();
 }, 250);
 
 // ---------- wiring ----------
@@ -1020,7 +1181,6 @@ $$(".js-seek").forEach((range) => {
   range.addEventListener("change", () => {
     if (state.ready) state.player.seekTo(Number(range.value), true);
     state.seeking = false;
-    setTimeout(syncNativeMedia, 300);
   });
 });
 
@@ -1055,6 +1215,8 @@ $("#library-back").addEventListener("click", closeOverlay);
 $("#library-play").addEventListener("click", () => playList(libraryTracks(), 0));
 $("#library-shuffle").addEventListener("click", () => playList(shuffled(libraryTracks()), 0));
 $("#library-clear").addEventListener("click", clearRecent);
+$("#library-download-all").addEventListener("click", () => downloadAll(state.liked));
+window.addEventListener("online", () => !state.home && loadHome());
 
 $("#open-search").addEventListener("click", () => openOverlay("search"));
 $("#search-back").addEventListener("click", closeOverlay);
@@ -1101,8 +1263,12 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- start ----------
 
-// Installable app (Android APK via a Trusted Web Activity, "Add to Home Screen") + offline page
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// Installable web app ("Add to Home Screen") + offline page; the Android app carries its own copy instead
+if (!NativeAudio && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if (NativeAudio) {
+  state.player = nativePlayer();
+  state.ready = true;
+}
 
 applyTheme(store.get("theme", null));
 renderHeader();
@@ -1113,4 +1279,4 @@ renderMixes();
 $("#home").classList.add("active");
 if (!store.get("welcomed", false)) $("#welcome").classList.add("active");
 $("#now").setAttribute("aria-hidden", String(!DESKTOP.matches));
-loadHome();
+loadDownloads().finally(loadHome); // downloads first, so an offline start can open them
